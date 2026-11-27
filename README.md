@@ -116,6 +116,8 @@ docker compose exec api alembic upgrade head
 
 ## Licencia
 
-Distribuido bajo la licencia MIT. Ver [LICENSE](LICENSE).
+Código propiedad de la Universidad de El Salvador, bajo licencia propietaria (todos los derechos reservados). Ver [LICENSE](LICENSE). Para adquirirlo se debe presentar una solicitud formal a la Escuela de Ingeniería de Sistemas Informáticos.
+
+Las librerías de terceros se listan en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Proyecto académico desarrollado en la Universidad de El Salvador. Las dependencias de terceros conservan sus propias licencias.
