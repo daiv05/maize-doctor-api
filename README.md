@@ -114,6 +114,28 @@ docker compose up -d --build
 docker compose exec api alembic upgrade head
 ```
 
+## Alojamiento de los APK
+
+Los paquetes se guardan en `UPLOAD_DIR/releases` y se publican en dos pasos: subir el archivo y
+registrar el release con su URL.
+
+| Método y ruta | Acceso | Descripción |
+|---|---|---|
+| `POST /app-releases/files` | `RELEASE_ADMIN_TOKEN` | Recibe `file` (multipart). Nombre `maize-doctor-<version>-<versionCode>.apk`; no sobrescribe. |
+| `GET /app-releases/files/{filename}` | Público | Descarga el paquete. |
+
+El límite es `MAX_RELEASE_SIZE_MB` (300 por defecto). El proxy inverso debe permitir un cuerpo de
+ese tamaño en la subida (por ejemplo `client_max_body_size 300m;` en nginx).
+
+Para migrar releases registrados con una URL de GitHub: descargar cada APK, subirlo con
+`POST /app-releases/files` y actualizar la URL en la base:
+
+```sql
+UPDATE app_releases
+SET download_url = CONCAT('https://<api>/app-releases/files/', SUBSTRING_INDEX(download_url, '/', -1))
+WHERE download_url LIKE 'https://github.com/%';
+```
+
 ## Licencia
 
 Código propiedad de la Universidad de El Salvador, bajo licencia propietaria (todos los derechos reservados). Ver [LICENSE](LICENSE). Para adquirirlo se debe presentar una solicitud formal a la Escuela de Ingeniería de Sistemas Informáticos.

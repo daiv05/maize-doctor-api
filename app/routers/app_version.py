@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -6,7 +7,8 @@ from app.core.deps import require_release_admin
 from app.core.rate_limit import limiter
 from app.db import get_db
 from app.models.app_release import AppRelease
-from app.schemas.app_version import AppReleaseIn, AppReleaseOut, AppVersionOut
+from app.schemas.app_version import AppReleaseIn, AppReleaseOut, AppVersionOut, ReleaseFileOut
+from app.storage import FileTooLargeError, InvalidReleaseError, release_path, save_release_package
 
 router = APIRouter(tags=["app-version"])
 
@@ -84,3 +86,37 @@ async def publish_app_release(
     await db.refresh(release)
 
     return AppReleaseOut.model_validate(release)
+
+
+@router.post("/app-releases/files", response_model=ReleaseFileOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit("10/minute")
+async def upload_release_file(
+    request: Request,
+    file: UploadFile = File(...),
+    _: None = Depends(require_release_admin),
+) -> ReleaseFileOut:
+    """Hosts the package that `downloadUrl` will point to."""
+    try:
+        filename = await save_release_package(file)
+    except InvalidReleaseError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except FileTooLargeError as exc:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)) from exc
+    except FileExistsError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{exc} already exists") from exc
+
+    return ReleaseFileOut(filename=filename)
+
+
+@router.get("/app-releases/files/{filename}", response_class=FileResponse)
+@limiter.limit("30/minute")
+async def download_release_file(request: Request, filename: str) -> FileResponse:
+    """Serves a package without credentials, since the phone's browser downloads it."""
+    try:
+        path = release_path(filename)
+    except InvalidReleaseError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Release file not found") from exc
+    if not path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Release file not found")
+
+    return FileResponse(path, media_type="application/vnd.android.package-archive", filename=filename)

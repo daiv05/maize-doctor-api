@@ -12,6 +12,10 @@ class AppVersionOut(CamelModel):
     release_notes: str | None
 
 
+class ReleaseFileOut(CamelModel):
+    filename: str
+
+
 class AppReleaseIn(CamelModel):
     platform: str = Field(pattern="^(android|ios)$")
     version_code: int = Field(ge=1)
